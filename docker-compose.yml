@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SQL_USER:-dataforge}
+      POSTGRES_PASSWORD: ${SQL_PASSWORD:-change_me_in_env}
+      POSTGRES_DB: ${SQL_DB_NAME:-dataforge_studio}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SQL_HOST: postgres
+      SQL_USER: ${SQL_USER:-dataforge}
+      SQL_PASSWORD: ${SQL_PASSWORD:-change_me_in_env}
+      SQL_DB_NAME: ${SQL_DB_NAME:-dataforge_studio}
+    depends_on:
+      - postgres
+
+  analytics:
+    image: python:3.12-slim
+    working_dir: /srv
+    volumes:
+      - ./apps/analytics:/srv
+    command: sh -c "pip install -r requirements.txt && uvicorn main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    profiles:
+      - analytics
+
+volumes:
+  pgdata:
